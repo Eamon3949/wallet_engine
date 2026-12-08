@@ -1,5 +1,7 @@
 # wallet_engine — BIP-39 助记词碰撞引擎
 
+[![tests](https://github.com/Eamon3949/wallet_engine/actions/workflows/tests.yml/badge.svg)](https://github.com/Eamon3949/wallet_engine/actions/workflows/tests.yml)
+
 **12/18/24 词助记词生成 → 多链地址派生 → 批量查链上余额 → 只记录有余额的钱包**
 
 零第三方依赖的服务端（只用 Python 标准库），自带实时观测台。
@@ -77,6 +79,15 @@ python3 -m engine.cli run --dashboard-port 8765
 ```
 
 `launch.bat` 是 Windows 专用的，其他系统直接用命令行即可。
+
+### 测试
+
+```bash
+python -m pytest                        # 全部 61 项
+python -m pytest --ignore=tests/test_live_chain.py   # 只跑离线测试，不连链
+```
+
+CI 每次 push 会自动跑离线测试和真实链上测试，徽章就是它们的结果。
 
 ## 产能
 
