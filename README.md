@@ -1,53 +1,82 @@
 # wallet_engine — BIP-39 助记词碰撞引擎
 
-按你的需求构建：**12/18/24 词助记词生成 → 多链地址派生 → 批量查链上余额 → 只记录有余额的钱包**。
+**12/18/24 词助记词生成 → 多链地址派生 → 批量查链上余额 → 只记录有余额的钱包**
+
+零第三方依赖的服务端（只用 Python 标准库），自带实时观测台。
+
+---
 
 ## 快速开始
 
-### 一键启动（推荐）
+### 环境要求
 
-桌面上有个 **「启动引擎.bat」**，双击就行：
+- **Python 3.11 或更高**（Windows / Linux / macOS 均可）
+- 联网（查询链上余额）
+- 无需 API Key 即可运行；接自有 Key 可进一步提速（见 [接自有 API Key](#接自有-api-key解锁完整产能)）
 
-- 自动找到 Python
+### 安装
+
+```bash
+git clone https://github.com/Eamon3949/wallet_engine.git
+cd wallet_engine
+
+python -m pip install mnemonic bip_utils requests
+# 想跑测试再装一个：
+python -m pip install pytest
+```
+
+用 `pip install -e .` 也可以，会同时注册 `wallet-engine` 命令。
+
+### 一键启动（Windows 推荐）
+
+双击仓库里的 **`launch.bat`**：
+
+- 自动定位 Python（≥3.11）并校验版本
 - 自动挑一个空闲端口（8765 被占用就顺延到 8766-8799）
 - 启动引擎 + 观测台
 - 自动打开浏览器到观测台
 - 控制台保持开着，**Ctrl+C 停止引擎**
 
-```text
-C:\Users\Administrator\Desktop\启动引擎.bat
-```
+脚本通过自身位置定位引擎目录，所以**从任何位置调用或复制到桌面都能工作**，不需要改任何路径。
 
-脚本位置：`wallet_engine\launch.ps1`（PowerShell 主脚本）和 `wallet_engine\启动引擎.bat`（工程内副本）。
-
-> **Clash 完全不受影响。** 引擎的 HTTP session 设了 `trust_env=False`，直连出网，不读系统代理，也不改 Clash 任何配置。
+> **不改动系统代理。** 引擎的 HTTP session 设了 `trust_env=False`，直连出网，不读 `HTTP_PROXY` 等环境变量，也不碰 Clash / V2Ray 之类的代理工具。
 
 ### 命令行
 
-```powershell
-cd D:\Documents\deepseek-harness\default-workspace\wallet_engine
+```bash
+cd wallet_engine
 
-# 1. 生成配置（config/engine.json, config/rpc.json）
+# 生成配置文件（config/engine.json, config/rpc.json）
 python -m engine.cli init
 
-# 2. 跑测试向量自检
+# 跑测试（61 项，含官方 BIP-39/32 测试向量）
 python -m pytest
 
-# 3. 常驻扫描 + 观测台（Ctrl+C 优雅停止）
+# 常驻扫描 + 观测台（Ctrl+C 优雅停止）
 python -m engine.cli run --dashboard-port 8765
 
-# 4. 打开观测台
-start http://127.0.0.1:8765
+# 浏览器打开观测台
+#   http://127.0.0.1:8765
 
-# 5. 查看进度
+# 查看进度
 python -m engine.cli stats
 
-# 6. 手动触发一次自检
+# 手动触发一次自检
 python -m engine.cli selfcheck
 
-# 7. 导出命中 CSV
+# 导出命中 CSV
 python -m engine.cli export --out data/exports/funded_wallets.csv
 ```
+
+### Linux / macOS
+
+```bash
+cd wallet_engine
+python3 -m pip install mnemonic bip_utils requests
+python3 -m engine.cli run --dashboard-port 8765
+```
+
+`launch.bat` 是 Windows 专用的，其他系统直接用命令行即可。
 
 ## 产能
 
@@ -91,18 +120,40 @@ BTC 派生路径有 4 条（legacy/nested-segwit/native-segwit/taproot），一�
 
 ### 接自有 API Key（解锁完整产能）
 
-设环境变量即可，私有无限制额、权重自动拉高：
+设环境变量即可，私有无限制额、权重自动拉高。
+
+**Linux / macOS：**
+
+```bash
+export WALLET_ENGINE_ETH_RPC="https://eth-mainnet.g.alchemy.com/v2/{key}"
+export WALLET_ENGINE_ETH_KEY="your-key"
+export WALLET_ENGINE_BTC_API="https://btc.example.com/api"    # Esplora private endpoint
+export WALLET_ENGINE_TRON_API="https://api.trongrid.io"       # TronGrid private endpoint
+export WALLET_ENGINE_SOL_RPC="https://mainnet.helius-rpc.com/?api-key=xxx"
+python3 -m engine.cli run --dashboard-port 8765
+```
+
+**Windows（PowerShell）：**
 
 ```powershell
 $env:WALLET_ENGINE_ETH_RPC = "https://eth-mainnet.g.alchemy.com/v2/{key}"
-$env:WALLET_ENGINE_ETH_KEY = "你的key"
-$env:WALLET_ENGINE_BTC_API = "https://btc.example.com/api"    # Esplora 私钥端点
-$env:WALLET_ENGINE_TRON_API = "https://api.trongrid.io"       # TronGrid 私钥端点
+$env:WALLET_ENGINE_ETH_KEY = "your-key"
+$env:WALLET_ENGINE_BTC_API = "https://btc.example.com/api"
+$env:WALLET_ENGINE_TRON_API = "https://api.trongrid.io"
 $env:WALLET_ENGINE_SOL_RPC  = "https://mainnet.helius-rpc.com/?api-key=xxx"
 python -m engine.cli run --dashboard-port 8765
 ```
 
-私钥端点会自动排在公共池前面，公共端点留作兜底。API Key 只在进程内使用，不写进配置文件。
+支持的变量：
+
+| 变量 | 用途 | `{key}` 占位符 |
+|---|---|---|
+| `WALLET_ENGINE_ETH_RPC` | 以太坊 JSON-RPC 地址，逗号分隔多个 | 用 `WALLET_ENGINE_ETH_KEY` 填充 |
+| `WALLET_ENGINE_BTC_API` | Bitcoin Esplora 基础地址 | 用 `WALLET_ENGINE_BTC_KEY` 填充 |
+| `WALLET_ENGINE_TRON_API` | TronGrid 基础地址 | 用 `WALLET_ENGINE_TRON_KEY` 填充 |
+| `WALLET_ENGINE_SOL_RPC` | Solana JSON-RPC 地址 | 用 `WALLET_ENGINE_SOL_KEY` 填充 |
+
+私钥端点会自动排在公共池前面，公共端点留作兜底。API Key 只在进程内使用，**不写进配置文件、不写进 git**。
 
 ## 观测台
 
@@ -206,7 +257,9 @@ wallet_engine/
 │  ├─ observability/ 指标采集器 + 观测台 HTTP 服务 + 静态页面
 │  ├─ selfcheck/     每小时进度自检
 │  └─ cli.py         init / run / probe / export / stats / selfcheck / dashboard
-└─ tests/            官方测试向量 + 端到端自检 + 观测台测试
+├─ tests/            官方测试向量 + 端到端自检 + 观测台测试
+├─ launch.bat        Windows 一键启动
+└─ launch.ps1        启动器主脚本（跨目录自动定位）
 ```
 
 ## 各链探测通道（实测结论）
@@ -214,7 +267,7 @@ wallet_engine/
 | 链 | 通道 | 说明 |
 |---|---|---|
 | BTC | Esplora `GET /address/{addr}` | **官方 `scantxoutset` 已下线**（mempool.space / blockstream 均返 404），改用 `/address` 直读 `chain_stats.funded_txo_sum` |
-| ETH | JSON-RPC 批量 `eth_getBalance` + Multicall3 `aggregate3` | 实测 12 次 ERC-20 读取单请求 291ms；flashbots 屏蔽 `eth_call` 故降权 |
+| ETH | JSON-RPC 批量 `eth_getBalance` + Multicall3 `aggregate3` | 实测 12 次 ERC-20 读取单请求 291ms；flashbots 屏蔽 `eth_call` 故不启用 |
 | TRON | TronGrid `GET /v1/accounts/{base58}` | **`wallet/getnowbalance` POST 路由已失效**（返 405），`/v1/accounts` 正常，一次返回 TRX + TRC-20 |
 | SOL | `getMultipleAccounts` + 本地 ATA 推导 | 公共节点屏蔽索引类方法，改为本地推导 Associated Token Account 后直读 |
 
@@ -248,10 +301,12 @@ wallet_engine/
 | `erc20_tokens` | USDT/USDC/WBTC/DAI | 以太坊代币与各自 decimals |
 | `trc20_tokens` | USDT/USDC | 波场代币与各自 decimals |
 | `spl_mints` | USDT/USDC | Solana 代币 mint 地址 |
-| `database_path` | `data/wallet_engine.db` | SQLite 台账 |
-| `export_dir` | `data/exports` | CSV 导出目录 |
+| `database_path` | `data/wallet_engine.db` | SQLite 台账（相对路径基于引擎根目录解析） |
+| `export_dir` | `data/exports` | CSV 导出目录（相对路径基于引擎根目录解析） |
 
-接自有 API Key 时，在 `config/engine.json` 的 `endpoints` 里追加条目即可，公共节点会自动降权：
+> 相对路径始终相对于**引擎根目录**解析，不是当前工作目录。所以在任何位置执行 `python -m engine.cli run`，数据库和导出文件都会落在仓库的 `data/` 下，不会散落到别处。
+
+接自有 API Key 时，推荐用环境变量（见上文）；也可以直接改 `config/engine.json` 的 `endpoints`：
 
 ```json
 "eth": [
@@ -287,6 +342,8 @@ EMPTY addresses leaked into the ledger: NONE (correct)
 | SOL 端点 | 公共 Solana 节点基本只有 `api.mainnet-beta.solana.com` 接受大批量，其余需 key |
 
 ## 数据落点
+
+所有产物都在引擎根目录的 `data/` 下（已在 `.gitignore` 中排除）：
 
 | 内容 | 位置 |
 |---|---|

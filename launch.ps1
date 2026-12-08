@@ -8,20 +8,30 @@
     engine's HTTP session has ``trust_env`` disabled, so it connects
     directly and never routes traffic through the system proxy.
 
+    The engine directory is derived from this script's own location, so the
+    launcher works from a fresh clone without any edits.
+
     Parameters:
         -Port    TCP port for the dashboard. 0 picks a free port.
-        -Engine  Path to the engine directory.
-        -Python  Path to the Python interpreter.
+        -Engine  Path to the engine directory. Defaults to the folder that
+                  contains this script.
+        -Python  Path to the Python interpreter. Autodetected when omitted.
 #>
 [CmdletBinding()]
 param(
     [int]$Port = 8765,
-    [string]$Engine = 'D:\Documents\deepseek-harness\default-workspace\wallet_engine',
+    [string]$Engine = '',
     [string]$Python = ''
 )
 
 $ErrorActionPreference = 'Stop'
 $OutputEncoding = [System.Text.Encoding]::UTF8
+
+# The engine lives next to this script unless told otherwise.
+if (-not $Engine) {
+    $Engine = Split-Path -Parent $MyInvocation.MyCommand.Path
+}
+$Engine = (Resolve-Path -LiteralPath $Engine).Path
 
 function Write-Banner {
     param([string]$Text)
@@ -42,21 +52,55 @@ if (-not (Test-Path (Join-Path $Engine 'engine\cli.py'))) {
 
 # --- locate python ----------------------------------------------------
 if (-not $Python) {
-    $candidate = Get-Command python -ErrorAction SilentlyContinue
-    if ($candidate) {
-        $Python = $candidate.Source
-    } else {
-        $fallbacks = @(
-            'C:\Users\Administrator\AppData\Local\Programs\Python\Python314\python.exe',
-            'C:\Users\Administrator\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\python\python.exe'
-        )
-        foreach ($f in $fallbacks) {
-            if (Test-Path $f) { $Python = $f; break }
+    # Prefer a launcher on PATH.
+    foreach ($name in @('python', 'python3', 'py')) {
+        $candidate = Get-Command $name -ErrorAction SilentlyContinue
+        if ($candidate) {
+            $Python = $candidate.Source
+            break
         }
     }
 }
 if (-not $Python) {
-    Write-Host '[ERROR] Python not found' -ForegroundColor Red
+    # Fall back to the usual per-user installation directories.
+    $roots = @(
+        "$env:LOCALAPPDATA\Programs\Python",
+        "$env:LOCALAPPDATA\Programs",
+        'C:\Python*',
+        "$env:USERPROFILE\AppData\Local\Microsoft\WindowsApps"
+    )
+    foreach ($root in $roots) {
+        $found = Get-ChildItem -Path $root -Filter 'python.exe' -Recurse -Depth 2 -ErrorAction SilentlyContinue |
+                 Sort-Object FullName -Descending |
+                 Select-Object -First 1
+        if ($found) {
+            $Python = $found.FullName
+            break
+        }
+    }
+}
+if (-not $Python) {
+    Write-Host '[ERROR] Python not found. Install Python 3.11+ or pass -Python <path>.' -ForegroundColor Red
+    Read-Host 'press Enter to close'
+    exit 1
+}
+
+# The Windows Store stub reports a version but cannot run scripts.
+try {
+    $version = & $Python -c "import sys; print('%d.%d' % sys.version_info[:2])" 2>$null
+    if (-not $version) {
+        Write-Host "[ERROR] could not run: $Python" -ForegroundColor Red
+        Read-Host 'press Enter to close'
+        exit 1
+    }
+    $parts = $version.Trim().Split('.')
+    if ([int]$parts[0] -lt 3 -or ([int]$parts[0] -eq 3 -and [int]$parts[1] -lt 11)) {
+        Write-Host "[ERROR] Python 3.11+ required, found $version" -ForegroundColor Red
+        Read-Host 'press Enter to close'
+        exit 1
+    }
+} catch {
+    Write-Host "[ERROR] could not run: $Python" -ForegroundColor Red
     Read-Host 'press Enter to close'
     exit 1
 }
@@ -121,9 +165,36 @@ $browser = Start-Job -ScriptBlock {
 } -ArgumentList $url
 
 # --- run the engine in this window ------------------------------------
+# The engine is started as a child process so the console keeps streaming
+# its output and Ctrl+C reaches it. Waiting on it keeps the window open
+# until the engine stops.
 Push-Location -LiteralPath $Engine
 try {
-    & $Python -m engine.cli run --dashboard-port $Port --selfcheck-interval 3600
+    # The argument list is passed as one quoted string: Start-Process
+    # otherwise splits "-m" from its module argument and Python receives a
+    # truncated command line.
+    $engineArgs = '-m engine.cli run --dashboard-port {0} --selfcheck-interval 3600' -f $Port
+
+    # Force UTF-8 on the child so the Chinese status lines survive a
+    # console with a legacy code page and a redirected output stream.
+    $env:PYTHONIOENCODING = 'utf-8'
+    $env:PYTHONUTF8 = '1'
+
+    $engine = Start-Process -FilePath $Python `
+        -ArgumentList $engineArgs `
+        -WorkingDirectory $Engine `
+        -NoNewWindow `
+        -PassThru
+
+    # Give the server a moment to bind the port, then let the browser job
+    # take over.
+    Start-Sleep -Seconds 2
+
+    while (-not $engine.HasExited) {
+        Start-Sleep -Milliseconds 500
+    }
+    Write-Host ''
+    Write-Host "[engine] exited with code $($engine.ExitCode)" -ForegroundColor DarkGray
 } finally {
     Pop-Location
     Remove-Job $browser -ErrorAction SilentlyContinue

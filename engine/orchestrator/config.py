@@ -154,6 +154,11 @@ def default_config() -> EngineConfig:
 def load_config(path: str | os.PathLike[str] | None = None) -> EngineConfig:
     """Load configuration from a JSON file, falling back to defaults.
 
+    Relative paths inside the configuration (``database_path``,
+    ``export_dir``) are resolved against the engine's root directory rather
+    than the current working directory, so the engine can be started from
+    anywhere.
+
     Args:
         path: Path to ``engine.json``. When omitted, the default config
             directory is searched.
@@ -168,7 +173,9 @@ def load_config(path: str | os.PathLike[str] | None = None) -> EngineConfig:
     if path is None:
         candidate = DEFAULT_CONFIG_DIR / "engine.json"
         if not candidate.exists():
-            return default_config()
+            config = default_config()
+            _resolve_paths(config)
+            return config
         path = candidate
     else:
         path = Path(path)
@@ -179,7 +186,29 @@ def load_config(path: str | os.PathLike[str] | None = None) -> EngineConfig:
         raw = json.loads(Path(path).read_text(encoding="utf-8"))
     except json.JSONDecodeError as exc:
         raise ValueError(f"invalid JSON in {path}: {exc}") from exc
-    return config_from_dict(raw)
+    config = config_from_dict(raw)
+    _resolve_paths(config)
+    return config
+
+
+#: Root of the engine checkout, used to anchor relative output paths.
+ENGINE_ROOT = Path(__file__).resolve().parents[2]
+
+
+def _resolve_paths(config: EngineConfig) -> None:
+    """Anchor relative output paths to the engine root.
+
+    Without this, running ``python -m engine.cli run`` from another
+    directory would scatter the database and the exports across the user's
+    filesystem.
+    """
+    for attribute in ("database_path", "export_dir"):
+        value = getattr(config, attribute)
+        if not value:
+            continue
+        candidate = Path(value)
+        if not candidate.is_absolute():
+            setattr(config, attribute, str((ENGINE_ROOT / candidate).resolve()))
 
 
 def config_from_dict(raw: dict[str, Any]) -> EngineConfig:
@@ -229,8 +258,32 @@ def config_from_dict(raw: dict[str, Any]) -> EngineConfig:
 
 
 def write_config(config: EngineConfig, path: str | os.PathLike[str]) -> Path:
-    """Write a configuration to disk as pretty-printed JSON."""
+    """Write a configuration to disk as pretty-printed JSON.
+
+    Paths inside the engine root are stored relative so the file stays
+    portable: a configuration written on one machine still works after the
+    repository is moved or cloned elsewhere.
+
+    Args:
+        config: The configuration to serialise.
+        path: Destination file path.
+
+    Returns:
+        The path that was written.
+    """
+    payload = config.as_dict()
+    for key in ("database_path", "export_dir"):
+        value = payload.get(key)
+        if not value:
+            continue
+        candidate = Path(value)
+        if candidate.is_absolute():
+            try:
+                payload[key] = candidate.relative_to(ENGINE_ROOT).as_posix()
+            except ValueError:
+                # Outside the engine root: keep the absolute path.
+                pass
     destination = Path(path)
     destination.parent.mkdir(parents=True, exist_ok=True)
-    destination.write_text(json.dumps(config.as_dict(), indent=2, ensure_ascii=False), encoding="utf-8")
+    destination.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
     return destination

@@ -1,30 +1,34 @@
 {
-  "_comment": "RPC endpoint configuration. Add your own API keys here; empty arrays fall back to the public pool.",
+  "_comment": "Reference of the RPC endpoints the engine uses. The live configuration lives in engine.json; this file documents each provider and its limits.",
   "endpoints": {
     "btc": [
-      {"url": "https://mempool.space/api", "weight": 3},
-      {"url": "https://blockstream.info/api", "weight": 2}
+      {"url": "https://blockstream.info/api", "weight": 3, "limit": "700 requests per hour per IP"},
+      {"url": "https://mempool.space/api", "weight": 2, "limit": "rate limited, blocks bursts"}
     ],
     "eth": [
-      {"url": "https://ethereum-rpc.publicnode.com", "weight": 3},
-      {"url": "https://eth.drpc.org", "weight": 2},
-      {"url": "https://rpc.flashbots.net", "weight": 1},
-      {"url": "", "weight": 0, "comment": "slot for your own Alchemy/QuickNode/Infura endpoint"}
+      {"url": "https://ethereum-rpc.publicnode.com", "weight": 3, "limit": "supports batches up to 400"},
+      {"url": "https://rpc.hyperliquid.xyz/evm", "weight": 3, "limit": "independent provider"},
+      {"url": "https://mainnet.era.zksync.io", "weight": 3, "limit": "independent provider"},
+      {"url": "https://mainnet.mode.network", "weight": 2, "limit": "independent provider"},
+      {"url": "https://rpc.coredao.org", "weight": 2, "limit": "independent provider"},
+      {"url": "https://andromeda.metis.io/?owner=1088", "weight": 2, "limit": "independent provider"},
+      {"url": "https://mainnet.base.org", "weight": 2, "limit": "independent provider"}
     ],
     "tron": [
-      {"url": "https://api.trongrid.io", "weight": 3},
-      {"url": "", "weight": 0, "comment": "slot for your own TronGrid API key endpoint"}
+      {"url": "https://api.trongrid.io", "weight": 2, "limit": "300 credits per second per IP"},
+      {"url": "https://apilist.tronscanapi.com", "weight": 2, "limit": "3 requests per second"}
     ],
     "sol": [
-      {"url": "https://solana-rpc.publicnode.com", "weight": 3},
-      {"url": "", "weight": 0, "comment": "slot for your own Helius/QuickNode Solana endpoint"}
+      {"url": "https://api.mainnet-beta.solana.com", "weight": 3, "limit": "accepts large getMultipleAccounts batches"}
     ]
   },
-  "rates": {"btc": 4.0, "eth": 20.0, "tron": 5.0, "sol": 10.0},
+  "rates": {"btc": 12.0, "eth": 12.0, "tron": 4.0, "sol": 10.0},
   "notes": [
     "mempool.space and blockstream.info removed POST /scantxoutset; the engine uses GET /address/{addr} instead.",
     "TronGrid requires GET /v1/accounts/{base58Address}; the wallet/getnowbalance POST route is gone.",
     "Public Solana nodes reject indexed methods (getTokenAccountsByOwner); the engine derives ATAs locally.",
-    "Public Ethereum nodes support JSON-RPC batches and Multicall3 aggregate3; flashbots blocks eth_call."
+    "Public Ethereum nodes support JSON-RPC batches and Multicall3 aggregate3; flashbots blocks eth_call and drpc caps batches at three requests, so neither is in the pool.",
+    "The two publicnode hostnames share one quota, so only one of them is listed; the other Ethereum entries are genuinely independent servers.",
+    "Bitcoin and Tron are off by default because their public quotas cap them at 0.19 and 3 addresses per second."
   ]
 }

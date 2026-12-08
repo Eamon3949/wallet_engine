@@ -107,7 +107,11 @@ def _resolve_config(args: argparse.Namespace) -> EngineConfig:
 
 
 def cmd_init(args: argparse.Namespace) -> int:
-    """Write the default configuration files."""
+    """Write the default configuration files.
+
+    Existing files are left untouched unless ``--force`` is given, so the
+    command is safe to run on a fresh clone.
+    """
     directory = Path(args.config).parent if args.config else DEFAULT_CONFIG_DIR
     directory.mkdir(parents=True, exist_ok=True)
     config = load_config(args.config) if args.config else load_config(None)
@@ -123,7 +127,24 @@ def cmd_init(args: argparse.Namespace) -> int:
         print(f"[skip] {rpc_path} already exists (use --force to overwrite)")
     else:
         rpc_path.write_text(
-            json.dumps({"endpoints": config.endpoints, "rates": config.rates}, indent=2),
+            json.dumps(
+                {
+                    "_comment": (
+                        "Reference of the RPC endpoints the engine uses. The live "
+                        "configuration lives in engine.json; this file documents each "
+                        "provider and its limits."
+                    ),
+                    "endpoints": config.endpoints,
+                    "rates": config.rates,
+                    "notes": [
+                        "Set WALLET_ENGINE_ETH_RPC, WALLET_ENGINE_BTC_API, "
+                        "WALLET_ENGINE_TRON_API or WALLET_ENGINE_SOL_RPC to add a "
+                        "private endpoint; it takes priority over this pool.",
+                    ],
+                },
+                indent=2,
+                ensure_ascii=False,
+            ),
             encoding="utf-8",
         )
         print(f"[ok]   wrote {rpc_path}")
