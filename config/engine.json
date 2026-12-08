@@ -1,0 +1,52 @@
+{
+  "word_mix": [[12, 50], [18, 30], [24, 20]],
+  "gap_limit": 100,
+  "chains": ["eth", "sol"],
+  "btc_purposes": [44, 49, 84, 86],
+  "endpoints": {
+    "btc": [
+      {"url": "https://blockstream.info/api", "weight": 3},
+      {"url": "https://mempool.space/api", "weight": 2}
+    ],
+    "eth": [
+      {"url": "https://ethereum-rpc.publicnode.com", "weight": 3},
+      {"url": "https://rpc.hyperliquid.xyz/evm", "weight": 3},
+      {"url": "https://mainnet.era.zksync.io", "weight": 3},
+      {"url": "https://mainnet.mode.network", "weight": 2},
+      {"url": "https://rpc.coredao.org", "weight": 2},
+      {"url": "https://andromeda.metis.io/?owner=1088", "weight": 2},
+      {"url": "https://mainnet.base.org", "weight": 2}
+    ],
+    "tron": [
+      {"url": "https://api.trongrid.io", "weight": 2},
+      {"url": "https://apilist.tronscanapi.com", "weight": 2, "path_template": "/api/account?address={address}"}
+    ],
+    "sol": [
+      {"url": "https://api.mainnet-beta.solana.com", "weight": 3}
+    ]
+  },
+  "rates": {"btc": 12.0, "eth": 12.0, "tron": 4.0, "sol": 10.0},
+  "workers": {"btc": 12, "eth": 4, "tron": 6, "sol": 4},
+  "batch_sizes": {"btc": 1, "eth": 400, "tron": 1, "sol": 100},
+  "database_path": "data/wallet_engine.db",
+  "export_dir": "data/exports",
+  "passphrase": "",
+  "scan_interval_seconds": 0.0,
+  "max_phrases_per_round": 5,
+  "adaptive": true,
+  "selfcheck_interval": 3600,
+  "erc20_tokens": {
+    "USDT": ["0xdAC17F958D2ee523a2206206994597C13D831ec7", 6],
+    "USDC": ["0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48", 6],
+    "WBTC": ["0x2260FAC5E5542a773Aa44fBCfeDf7C193bc2C599", 8],
+    "DAI": ["0x6B175474E89094C44Da98b954EedeAC495271d0F", 18]
+  },
+  "trc20_tokens": {
+    "USDT": ["TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t", 6],
+    "USDC": ["EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", 6]
+  },
+  "spl_mints": {
+    "USDT": "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB",
+    "USDC": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
+  }
+}

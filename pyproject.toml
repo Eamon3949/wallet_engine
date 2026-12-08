@@ -1,0 +1,41 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "wallet-engine"
+version = "1.0.0"
+description = "BIP-39 mnemonic collision engine with on-chain balance probing"
+requires-python = ">=3.11"
+dependencies = [
+    "mnemonic>=0.20",
+    "bip_utils>=2.9",
+    "requests>=2.31",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+
+[project.scripts]
+wallet-engine = "engine.cli:main"
+
+[tool.setuptools]
+packages = [
+    "engine",
+    "engine.alerting",
+    "engine.balance_probe",
+    "engine.funded_ledger",
+    "engine.hd_derive",
+    "engine.mnemonic_core",
+    "engine.observability",
+    "engine.orchestrator",
+    "engine.selfcheck",
+]
+
+[tool.setuptools.package-data]
+"engine.observability" = ["static/*.html"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q"

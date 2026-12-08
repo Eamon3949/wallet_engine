@@ -1,0 +1,30 @@
+{
+  "_comment": "RPC endpoint configuration. Add your own API keys here; empty arrays fall back to the public pool.",
+  "endpoints": {
+    "btc": [
+      {"url": "https://mempool.space/api", "weight": 3},
+      {"url": "https://blockstream.info/api", "weight": 2}
+    ],
+    "eth": [
+      {"url": "https://ethereum-rpc.publicnode.com", "weight": 3},
+      {"url": "https://eth.drpc.org", "weight": 2},
+      {"url": "https://rpc.flashbots.net", "weight": 1},
+      {"url": "", "weight": 0, "comment": "slot for your own Alchemy/QuickNode/Infura endpoint"}
+    ],
+    "tron": [
+      {"url": "https://api.trongrid.io", "weight": 3},
+      {"url": "", "weight": 0, "comment": "slot for your own TronGrid API key endpoint"}
+    ],
+    "sol": [
+      {"url": "https://solana-rpc.publicnode.com", "weight": 3},
+      {"url": "", "weight": 0, "comment": "slot for your own Helius/QuickNode Solana endpoint"}
+    ]
+  },
+  "rates": {"btc": 4.0, "eth": 20.0, "tron": 5.0, "sol": 10.0},
+  "notes": [
+    "mempool.space and blockstream.info removed POST /scantxoutset; the engine uses GET /address/{addr} instead.",
+    "TronGrid requires GET /v1/accounts/{base58Address}; the wallet/getnowbalance POST route is gone.",
+    "Public Solana nodes reject indexed methods (getTokenAccountsByOwner); the engine derives ATAs locally.",
+    "Public Ethereum nodes support JSON-RPC batches and Multicall3 aggregate3; flashbots blocks eth_call."
+  ]
+}
